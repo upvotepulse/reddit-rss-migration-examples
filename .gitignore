@@ -1,0 +1,7 @@
+node_modules/
+__pycache__/
+*.pyc
+.env
+*.opml
+!*.example.opml
+.DS_Store

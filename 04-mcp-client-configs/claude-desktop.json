@@ -1,0 +1,17 @@
+{
+  "mcpServers": {
+    "upvotepulse": {
+      "command": "npx",
+      "args": [
+        "-y",
+        "mcp-remote",
+        "https://upvotepulse.com/mcp",
+        "--header",
+        "Authorization:${UPVOTEPULSE_AUTH_HEADER}"
+      ],
+      "env": {
+        "UPVOTEPULSE_AUTH_HEADER": "Bearer up_your_key_here"
+      }
+    }
+  }
+}

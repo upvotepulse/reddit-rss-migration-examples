@@ -1,0 +1,17 @@
+{
+  "title": "UpvotePulse Reddit Monitors",
+  "feeds": [
+    {
+      "title": "r/saas — new posts",
+      "xml_url": "https://upvotepulse.com/feeds/atom/<your_secret_token_1>.xml",
+      "html_url": "https://www.reddit.com/r/saas/new/",
+      "category": "Product Research"
+    },
+    {
+      "title": "Search: reddit rss",
+      "xml_url": "https://upvotepulse.com/feeds/atom/<your_secret_token_2>.xml",
+      "html_url": "https://upvotepulse.com/guides/reddit-rss-to-private-atom/",
+      "category": "Industry Alerts"
+    }
+  ]
+}

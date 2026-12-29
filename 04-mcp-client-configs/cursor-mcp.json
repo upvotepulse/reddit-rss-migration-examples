@@ -1,0 +1,10 @@
+{
+  "mcpServers": {
+    "upvotepulse": {
+      "url": "https://upvotepulse.com/mcp",
+      "headers": {
+        "Authorization": "Bearer ${env:UPVOTEPULSE_API_KEY}"
+      }
+    }
+  }
+}

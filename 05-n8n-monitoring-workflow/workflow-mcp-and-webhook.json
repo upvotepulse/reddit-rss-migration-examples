@@ -1,0 +1,67 @@
+{
+  "name": "UpvotePulse Reddit Monitoring (HMAC Webhook + MCP)",
+  "nodes": [
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "upvotepulse-monitor",
+        "responseMode": "onReceived",
+        "options": {
+          "rawBody": true
+        }
+      },
+      "id": "webhook-trigger",
+      "name": "UpvotePulse Webhook Trigger",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [
+        240,
+        240
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "const crypto = require('node:crypto');\nconst secret = $env.UPVOTEPULSE_WEBHOOK_SECRET;\nif (!secret) {\n  throw new Error('UPVOTEPULSE_WEBHOOK_SECRET is required');\n}\n\nconst item = $input.first();\nconst headers = Object.fromEntries(\n  Object.entries(item.json.headers || {}).map(([k, v]) => [k.toLowerCase(), String(v)]),\n);\nconst tsRaw = headers['x-upvotepulse-timestamp'];\nconst sigRaw = headers['x-upvotepulse-signature'];\nif (!tsRaw || !sigRaw) {\n  throw new Error('Missing UpvotePulse signature headers');\n}\n\nconst ts = Number(tsRaw);\nif (!Number.isInteger(ts) || Math.abs(Math.floor(Date.now() / 1000) - ts) > 300) {\n  throw new Error('Webhook timestamp outside 300s window');\n}\n\nconst parts = Object.fromEntries(\n  sigRaw.split(',').map((kv) => {\n    const idx = kv.indexOf('=');\n    return idx === -1 ? ['', ''] : [kv.slice(0, idx).trim(), kv.slice(idx + 1).trim()];\n  }),\n);\nif (parts.t !== String(ts) || !parts.v1) {\n  throw new Error('Malformed X-UpvotePulse-Signature header');\n}\n\nif (!item.binary?.data) {\n  throw new Error('Enable rawBody: true on the Webhook Trigger node to verify exact payload bytes');\n}\nconst rawBody = await this.helpers.getBinaryDataBuffer(0, 'data');\nconst expected = crypto\n  .createHmac('sha256', secret)\n  .update(Buffer.concat([Buffer.from(`${ts}.`, 'utf8'), rawBody]))\n  .digest('hex');\nconst actualBuf = Buffer.from(parts.v1.toLowerCase(), 'utf8');\nconst expectedBuf = Buffer.from(expected, 'utf8');\nif (actualBuf.byteLength !== expectedBuf.byteLength || !crypto.timingSafeEqual(actualBuf, expectedBuf)) {\n  throw new Error('Invalid HMAC-SHA256 webhook signature');\n}\n\nconst event = JSON.parse(rawBody.toString('utf8'));\nconst permalink = event.permalink.startsWith('http')\n  ? event.permalink\n  : `https://www.reddit.com${event.permalink}`;\nreturn [\n  {\n    json: {\n      event_id: headers['x-upvotepulse-event-id'],\n      delivery_id: headers['x-upvotepulse-delivery-id'],\n      subreddit: event.subreddit,\n      title: event.title,\n      permalink,\n      alert_text: `r/${event.subreddit}: ${event.title}\\n${permalink}`,\n    },\n  },\n];"
+      },
+      "id": "verify-hmac",
+      "name": "Verify HMAC Signature",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        500,
+        240
+      ]
+    },
+    {
+      "parameters": {
+        "endpointUrl": "https://upvotepulse.com/mcp",
+        "serverTransport": "httpStreamable",
+        "authentication": "bearerAuth"
+      },
+      "id": "mcp-client-tool",
+      "name": "UpvotePulse MCP Client Tool",
+      "type": "@n8n/n8n-nodes-langchain.mcpClientTool",
+      "typeVersion": 1,
+      "position": [
+        500,
+        460
+      ]
+    }
+  ],
+  "connections": {
+    "UpvotePulse Webhook Trigger": {
+      "main": [
+        [
+          {
+            "node": "Verify HMAC Signature",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1"
+  }
+}
